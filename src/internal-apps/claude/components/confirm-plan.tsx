@@ -50,7 +50,7 @@ export function ConfirmPlan({
   const lateAccess = quote.startsLater && quote.accessFrom > covers.start;
   const notes = [
     quote.startsLater
-      ? `This month is almost over, so you pay for the next one. ${lateAccess ? "" : `Your access starts on ${formatDay(covers.start)}, once the payment is confirmed. `}We email you when it is ready.`
+      ? `This month is almost over, so you pay for the next one. ${lateAccess ? "" : `Your access starts on ${formatDay(covers.start)}, once the payment is confirmed. `}We email you when your access is ready.`
       : "Your access starts when the payment is confirmed, usually after about a week. We email you.",
     termEndText(term, quote),
     ...(monthly
