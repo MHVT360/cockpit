@@ -1,3 +1,4 @@
+import { claudeApp } from "@/internal-apps/claude/app";
 import { jobboardApp } from "@/internal-apps/jobboard/app";
 import { newsletterApp } from "@/internal-apps/newsletter/app";
 import { referralsApp } from "@/internal-apps/referrals/app";
@@ -23,6 +24,7 @@ import { evaluateAppVisibility } from "./visibility";
  * it free of `server-only`, `@/db`, and JSX.
  */
 const appDefinitions = [
+  claudeApp,
   jobboardApp,
   newsletterApp,
   referralsApp,

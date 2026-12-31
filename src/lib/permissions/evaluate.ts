@@ -111,6 +111,8 @@ const globalActions = [
   "apps.newsletter.access",
   "apps.referrals.access",
   "apps.referrals.overview",
+  "apps.claude.manage",
+  "apps.claude.prices.manage",
 ] as const;
 
 export type GlobalAction = (typeof globalActions)[number];
@@ -271,6 +273,20 @@ function evaluateGroupScopedAction(
   }
 }
 
+// Prices are the responsibility of the Head of Operations. Co-leads and ordinary
+// admins are deliberately not included.
+function canManageClaudePrices(authority: UserAuthority) {
+  return (
+    hasSuperAdminGrant(authority) ||
+    authority.positions.some(
+      (assignment) =>
+        assignment.scope === "department" &&
+        assignment.position === "department_head" &&
+        assignment.department === "operations",
+    )
+  );
+}
+
 function evaluateGlobalAction(
   authority: UserAuthority,
   action: GlobalAction,
@@ -337,6 +353,13 @@ function evaluateGlobalAction(
       );
     case "apps.referrals.access":
       return true;
+    case "apps.claude.manage":
+      return (
+        authority.grants.some((grant) => grant.grant === "claude_admin") ||
+        canManageClaudePrices(authority)
+      );
+    case "apps.claude.prices.manage":
+      return canManageClaudePrices(authority);
   }
 }
 

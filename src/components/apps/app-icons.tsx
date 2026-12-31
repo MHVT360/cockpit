@@ -8,6 +8,8 @@ import {
   Mail,
   Newspaper,
   Settings,
+  Sparkles,
+  Tag,
   UsersRound,
 } from "lucide-react";
 import BubblesIcon from "@/assets/bubbles-icon.svg";
@@ -30,6 +32,7 @@ import type { AppIcon } from "@/lib/apps/types";
  * compile error rather than a hole in the UI.
  */
 export const APP_ICONS: Record<AppId, AppIcon> = {
+  claude: { kind: "lucide", icon: Sparkles },
   jobboard: { kind: "lucide", icon: BriefcaseBusiness },
   newsletter: { kind: "lucide", icon: Mail },
   referrals: { kind: "lucide", icon: UsersRound },
@@ -51,7 +54,9 @@ export const APP_NAV_ICONS = {
   inbox: Inbox,
   link: Link2,
   newspaper: Newspaper,
+  plan: Sparkles,
   settings: Settings,
+  tag: Tag,
   users: UsersRound,
 };
 

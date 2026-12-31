@@ -180,7 +180,7 @@ import { newId } from "@/lib/id";
 const id = newId("user"); // generates "usr_xxxxxxxxxxxxx"
 ```
 
-Prefixes are declared in `src/lib/id.ts`: currently `usr_`, `gr_`, `lm_`, `ma_`, `mc_`, `mtr_`, `ppd_`, `aud_`, `rfl_`, `rfs_`.
+Prefixes are declared in `src/lib/id.ts`: currently `usr_`, `gr_`, `lm_`, `ma_`, `mc_`, `mtr_`, `ppd_`, `aud_`, `clp_`, `rfl_`, `rfs_`.
 Apps register their own prefixes in the same map (required: `nav-breadcrumb` uses `isPrefixedId()` to decide whether a path segment is an id).
 
 ### Query State / URL Params

@@ -27,6 +27,7 @@ const GRANT_LABELS: Record<AccessGrant, string> = {
   people_admin: "People Admin",
   members_group_exporter: "Members Group Exporter",
   jobboard_editor: "Jobboard Editor",
+  claude_admin: "Claude Admin",
 };
 
 interface PermissionsSectionProps {

@@ -49,6 +49,9 @@ export function AuthorityEditor({
   const [isJobboardEditor, setIsJobboardEditor] = useState(
     grants.some((a) => a.grant === "jobboard_editor"),
   );
+  const [isClaudeAdmin, setIsClaudeAdmin] = useState(
+    grants.some((a) => a.grant === "claude_admin"),
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async () => {
@@ -67,6 +70,7 @@ export function AuthorityEditor({
         nextGrants.push({ grant: "members_group_exporter" });
 
       if (isJobboardEditor) nextGrants.push({ grant: "jobboard_editor" });
+      if (isClaudeAdmin) nextGrants.push({ grant: "claude_admin" });
 
       const result = await updateGrantsAction({ userId, grants: nextGrants });
       if (result?.serverError || result?.validationErrors) {
@@ -202,6 +206,25 @@ export function AuthorityEditor({
                     Edit job drafts and company contacts. Review incoming
                     submissions. Partnerships leads and Cockpit admins approve
                     publication.
+                  </span>
+                </span>
+              </span>
+            </label>
+            <label className="flex items-center gap-2 rounded-md border p-3 text-sm">
+              <Checkbox
+                checked={isClaudeAdmin}
+                onCheckedChange={(checked) =>
+                  setIsClaudeAdmin(checked === true)
+                }
+              />
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <span className="flex flex-col gap-0.5">
+                  <span>Claude Admin</span>
+                  <span className="text-muted-foreground text-xs">
+                    Can open the Claude app, manage Claude seats, and view
+                    prices. Only the Head of Operations and Super Admins change
+                    prices.
                   </span>
                 </span>
               </span>

@@ -67,6 +67,7 @@ export const updateGrantsAction = actionClient
       people_admin: "People Admin",
       members_group_exporter: "Members Group Exporter",
       jobboard_editor: "Jobboard Editor",
+      claude_admin: "Claude Admin",
     };
     const oldSet = new Set(oldGrants);
     const newSet = new Set(newGrants);

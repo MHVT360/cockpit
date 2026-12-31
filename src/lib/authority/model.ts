@@ -43,6 +43,7 @@ export const globalAccessGrants = [
   "people_admin",
   "members_group_exporter",
   "jobboard_editor",
+  "claude_admin",
 ] as const;
 
 export type GlobalAccessGrant = (typeof globalAccessGrants)[number];

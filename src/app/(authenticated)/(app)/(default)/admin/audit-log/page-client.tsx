@@ -37,6 +37,7 @@ const CATEGORIES = [
   "group",
   "authority",
   "user",
+  "claude",
 ] as const;
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -46,6 +47,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   group: "Group",
   authority: "Authority",
   user: "User",
+  claude: "Claude",
 };
 
 function formatEventLabel(eventType: string): string {

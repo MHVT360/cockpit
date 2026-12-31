@@ -49,6 +49,7 @@ describe("authority domain model", () => {
       "people_admin",
       "members_group_exporter",
       "jobboard_editor",
+      "claude_admin",
     ]);
     assert.deepEqual(accessGrants, [
       "super_admin",
@@ -57,6 +58,7 @@ describe("authority domain model", () => {
       "people_admin",
       "members_group_exporter",
       "jobboard_editor",
+      "claude_admin",
     ]);
   });
 
