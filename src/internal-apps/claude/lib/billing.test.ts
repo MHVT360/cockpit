@@ -4,6 +4,7 @@ import {
   berlinToday,
   formatPeriod,
   nextBillingDay,
+  ordinal,
   periodContaining,
   priceOn,
   priceStartOptions,
@@ -172,5 +173,14 @@ describe("prices over time", () => {
       "2027-02-01",
       "2027-03-01",
     ]);
+  });
+});
+
+describe("ordinal", () => {
+  it("names every kind of billing day", () => {
+    assert.deepEqual(
+      [1, 2, 3, 4, 11, 12, 13, 20, 21, 22, 23, 28].map(ordinal),
+      "1st 2nd 3rd 4th 11th 12th 13th 20th 21st 22nd 23rd 28th".split(" "),
+    );
   });
 });

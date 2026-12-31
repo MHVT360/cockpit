@@ -7,7 +7,12 @@ import { createMetadata } from "@/lib/metadata";
 import { BookingNotice } from "../components/booking-notice";
 import { PageTitle } from "../components/page-title";
 import { getPrices, getSettings } from "../db/queries";
-import { berlinToday, formatPeriod, quoteBooking } from "../lib/billing";
+import {
+  berlinToday,
+  formatPeriod,
+  ordinal,
+  quoteBooking,
+} from "../lib/billing";
 import { bookingBlocker } from "../lib/eligibility";
 import { formatEuro } from "../lib/money";
 import { claudeTiers, TIER_INFO } from "../lib/plans";
@@ -37,7 +42,7 @@ export default async function PlansPage() {
     },
     {
       title: "Change or cancel",
-      text: "Upgrades start once your payment is confirmed. Downgrades and cancellations take effect when the next month starts.",
+      text: `Upgrades start once your payment is confirmed. Downgrades and cancellations take effect on the ${ordinal(settings.billingDay)}.`,
     },
   ];
 

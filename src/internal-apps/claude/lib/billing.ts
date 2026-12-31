@@ -189,6 +189,15 @@ const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
 export const formatDay = (day: Day) => dayMonth.format(toMs(day));
 export const formatDayWithYear = (day: Day) => dayMonthYear.format(toMs(day));
 
+/** "1st", "2nd", "11th", "23rd". */
+export function ordinal(day: number) {
+  const suffix =
+    day >= 11 && day <= 13
+      ? "th"
+      : (["th", "st", "nd", "rd"][day % 10] ?? "th");
+  return `${day}${suffix}`;
+}
+
 /** "15 to 31 January 2027", or both months when the period spans two. */
 export function formatPeriod(period: Period) {
   const last = lastDayOf(period);
