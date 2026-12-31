@@ -75,6 +75,9 @@ export function priceOn<T extends PriceVersion>(
   return current;
 }
 
+/** How long a direct debit usually takes until the bank confirms it. */
+export const CONFIRMATION_DAYS = 7;
+
 export type Schedule = {
   /** What the first payment covers. */
   covers: Period;
@@ -82,6 +85,11 @@ export type Schedule = {
   period: Period;
   /** True when the next month is already being debited. */
   startsLater: boolean;
+  /**
+   * Expected first day of access. Later than `covers.start` when the debit is
+   * not confirmed in time.
+   */
+  accessFrom: Day;
   /** Debit for the period after `covers`. */
   nextDebit: Day;
   /** Last day on which a cancellation takes effect at the end of `covers`. */
@@ -99,10 +107,13 @@ export function scheduleBooking(today: Day, s: ClaudeSettings): Schedule {
   const period = startsLater
     ? periodContaining(current.end, s.billingDay)
     : current;
+  const confirmed = addDays(today, CONFIRMATION_DAYS);
+  const start = startsLater ? period.start : today;
   return {
-    covers: { start: startsLater ? period.start : today, end: period.end },
+    covers: { start, end: period.end },
     period,
     startsLater,
+    accessFrom: confirmed > start ? confirmed : start,
     nextDebit: addDays(period.end, -s.debitLeadDays),
     changeBy: addDays(period.end, -s.changeCutoffDays),
   };

@@ -47,9 +47,10 @@ export function ConfirmPlan({
   );
   const days = daysBetween(covers.start, covers.end);
   const totalDays = daysBetween(period.start, period.end);
+  const lateAccess = quote.startsLater && quote.accessFrom > covers.start;
   const notes = [
     quote.startsLater
-      ? `This month is almost over, so you pay for the next one. Your access starts when the payment is confirmed, on ${formatDay(covers.start)} at the earliest. We email you.`
+      ? `This month is almost over, so you pay for the next one. ${lateAccess ? "" : `Your access starts on ${formatDay(covers.start)}, once the payment is confirmed. `}We email you when it is ready.`
       : "Your access starts when the payment is confirmed, usually after about a week. We email you.",
     termEndText(term, quote),
     ...(monthly
@@ -129,6 +130,16 @@ export function ConfirmPlan({
             {formatEuro(firstCents)}
           </p>
         </div>
+        {lateAccess ? (
+          <p role="status" className="bg-muted px-5 py-4 text-sm">
+            <strong>
+              Your access will probably start around{" "}
+              {formatDay(quote.accessFrom)}.
+            </strong>{" "}
+            Your bank needs about a week to confirm the payment. You still pay
+            for the full month.
+          </p>
+        ) : null}
         {monthly ? (
           <div className="flex items-baseline justify-between gap-4 p-5">
             <div>

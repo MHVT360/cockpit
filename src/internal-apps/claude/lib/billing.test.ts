@@ -91,6 +91,7 @@ describe("scheduleBooking", () => {
       covers: { start: "2027-01-15", end: "2027-02-01" },
       period: { start: "2027-01-01", end: "2027-02-01" },
       startsLater: false,
+      accessFrom: "2027-01-22",
       nextDebit: "2027-01-20",
       changeBy: "2027-01-18",
     });
@@ -105,9 +106,18 @@ describe("scheduleBooking", () => {
       covers: { start: "2027-02-01", end: "2027-03-01" },
       period: { start: "2027-02-01", end: "2027-03-01" },
       startsLater: true,
+      accessFrom: "2027-02-01",
       nextDebit: "2027-02-17",
       changeBy: "2027-02-15",
     });
+  });
+
+  it("expects access after the month has begun for very late bookings", () => {
+    const accessFrom = (today: string) =>
+      scheduleBooking(today, DEFAULT_SETTINGS).accessFrom;
+    assert.equal(accessFrom("2027-01-25"), "2027-02-01");
+    assert.equal(accessFrom("2027-01-26"), "2027-02-02");
+    assert.equal(accessFrom("2027-01-31"), "2027-02-07");
   });
 });
 
