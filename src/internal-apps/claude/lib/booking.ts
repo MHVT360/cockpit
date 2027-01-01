@@ -18,6 +18,13 @@ export const upgradeSchema = z.object({
   coversFrom: z.iso.date(),
   amountCents: z.number().int(),
   monthlyCents: z.number().int(),
+  term: z.enum(claudeTerms),
+});
+
+/** A cancellation or downgrade and the day it applies from. */
+export const planChangeSchema = z.object({
+  change: z.enum(["cancel", "downgrade"]),
+  day: z.iso.date(),
 });
 
 export const QUOTE_CHANGED =

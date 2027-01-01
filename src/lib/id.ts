@@ -30,6 +30,7 @@ export const prefixes = {
   claudeCharge: "clc",
   claudeSeatTask: "clt",
   claudeEmail: "cle",
+  claudeRefund: "clr",
   referralLink: "rfl",
   referralSubmission: "rfs",
 } as const;

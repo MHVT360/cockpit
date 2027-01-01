@@ -100,6 +100,22 @@ export function SettingsForm({
             disabled={!canEdit}
           />
           <UnitField
+            name="noticeDays"
+            label="Email members about the debit"
+            unit="days before"
+            description="Before the deadline, so they can still cancel."
+            decimal={false}
+            disabled={!canEdit}
+          />
+          <UnitField
+            name="reviewDays"
+            label="Check the seats"
+            unit="days before"
+            description="Claude Admins get an email to set the seat count."
+            decimal={false}
+            disabled={!canEdit}
+          />
+          <UnitField
             name="failedDebitFee"
             label="Fee for a returned debit"
             unit="€"
@@ -107,41 +123,43 @@ export function SettingsForm({
             disabled={!canEdit}
           />
         </div>
-        <FormField
-          control={form.control}
-          name="debitsEnabled"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between gap-4 border p-4">
-              <div className="space-y-1">
-                <FormLabel>Bookings and debits</FormLabel>
-                <FormDescription>
-                  {field.value
-                    ? "On: members can book and are debited."
-                    : "Off: nobody can book and nobody is debited."}{" "}
-                  {MODE_TEXT[mode]}
-                </FormDescription>
-              </div>
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={!canEdit}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+        <div className="divide-y border">
+          <SwitchField
+            name="debitsEnabled"
+            label="Bookings and debits"
+            on="On: members can book and are debited."
+            off="Off: nobody can book and nobody is debited. Running plans end after the month that is already paid."
+            note={MODE_TEXT[mode]}
+            disabled={!canEdit}
+          />
+          <SwitchField
+            name="openToMembers"
+            label="Visible to all members"
+            on="On: all members and Supporting Alumni see Claude under Tools."
+            off="Off: only Claude Admins, the Head of Operations and Super Admins see it."
+            disabled={!canEdit}
+          />
+          <SwitchField
+            name="keepAfterLeaving"
+            label="Keep Claude after leaving START"
+            on="On: the plan ends when the paid month is over."
+            off="Off: the plan ends right away. There is no refund for days left."
+            disabled={!canEdit}
+          />
+        </div>
         {example && billing ? (
           <Card>
             <CardContent>
               <h2 className="font-bold">Next deadlines with these settings</h2>
               <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-3">
                 {[
+                  ["Email to members", addDays(billing, -example.noticeDays)],
                   [
                     "Last day to cancel or downgrade",
                     addDays(billing, -example.changeCutoffDays),
                   ],
                   ["Debit", addDays(billing, -example.debitLeadDays)],
+                  ["Check the seats", addDays(billing, -example.reviewDays)],
                   ["Claude renews", billing],
                 ].map(([label, day]) => (
                   <div key={label}>
@@ -168,5 +186,45 @@ export function SettingsForm({
         )}
       </form>
     </Form>
+  );
+}
+
+function SwitchField({
+  name,
+  label,
+  on,
+  off,
+  note,
+  disabled,
+}: {
+  name: "debitsEnabled" | "openToMembers" | "keepAfterLeaving";
+  label: string;
+  on: string;
+  off: string;
+  note?: string;
+  disabled: boolean;
+}) {
+  return (
+    <FormField<SettingsFormValues, typeof name>
+      name={name}
+      render={({ field }) => (
+        <FormItem className="flex items-center justify-between gap-4 p-4">
+          <div className="space-y-1">
+            <FormLabel>{label}</FormLabel>
+            <FormDescription>
+              {field.value ? on : off}
+              {note ? ` ${note}` : ""}
+            </FormDescription>
+          </div>
+          <FormControl>
+            <Switch
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={disabled}
+            />
+          </FormControl>
+        </FormItem>
+      )}
+    />
   );
 }

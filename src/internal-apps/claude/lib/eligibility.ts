@@ -1,12 +1,7 @@
 import type { User } from "@/db/schema/auth";
 import type { Day } from "./billing";
-import {
-  type ChargeKind,
-  type ChargeStatus,
-  isLost,
-  isPaid,
-  type PlanStatus,
-} from "./charges";
+import { isLost, isPaid, type PlanStatus } from "./charges";
+import { failedRenewal, type PlanCharge } from "./plan-state";
 import type { ClaudeTier } from "./plans";
 
 type Booker = Pick<
@@ -31,7 +26,9 @@ export type UpgradeBlocker =
   | "not_active"
   | "already_premium"
   | "upgrade_running"
-  | "not_paid";
+  | "not_paid"
+  | "ending"
+  | "renewal_failed";
 
 /** Why this plan cannot be upgraded today, or null. */
 export function upgradeBlocker(
@@ -39,14 +36,12 @@ export function upgradeBlocker(
   plan: {
     status: PlanStatus;
     tier: ClaudeTier;
-    charges: {
-      kind: ChargeKind;
-      status: ChargeStatus;
-      coversFrom: Day;
-      coversUntil: Day;
-    }[];
+    endsOn: Day | null;
+    charges: PlanCharge[];
   },
   today: Day,
+  /** First day Premium would be paid for. */
+  startsOn: Day,
 ): UpgradeBlocker | null {
   const blocker = bookingBlocker(user);
   if (blocker) return blocker;
@@ -54,10 +49,13 @@ export function upgradeBlocker(
   if (plan.tier === "premium") return "already_premium";
   if (
     plan.charges.some(
-      ({ kind, status }) => kind === "upgrade" && !isLost(status),
+      ({ kind, status, coversUntil }) =>
+        kind === "upgrade" && !isLost(status) && coversUntil > today,
     )
   )
     return "upgrade_running";
+  if (plan.endsOn && plan.endsOn <= startsOn) return "ending";
+  if (startsOn > today && failedRenewal(plan)) return "renewal_failed";
   // The difference only makes sense on top of a paid Standard plan.
   const paidToday = plan.charges.some(
     (charge) =>

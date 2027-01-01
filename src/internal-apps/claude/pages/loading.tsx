@@ -72,6 +72,7 @@ export function PricesLoading() {
       </div>
       <Skeleton className="h-24 w-full" />
       <Skeleton className="h-40 w-full" />
+      <Skeleton className="h-32 w-full" />
     </div>
   );
 }
@@ -84,13 +85,25 @@ export function SettingsLoading() {
         <Skeleton className="mt-2 h-5 w-80 max-w-full" />
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
-        {keys(4).map((key) => (
+        {keys(6).map((key) => (
           <Skeleton key={key} className="h-24 w-full" />
         ))}
       </div>
-      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-60 w-full" />
       <Skeleton className="h-28 w-full" />
       <Skeleton className="h-11 w-32" />
+    </div>
+  );
+}
+
+function SeatsHeaderLoading() {
+  return (
+    <div className="space-y-4">
+      <div>
+        <Skeleton className="h-8 w-52" />
+        <Skeleton className="mt-2 h-5 w-96 max-w-full" />
+      </div>
+      <Skeleton className="h-11 w-full" />
     </div>
   );
 }
@@ -98,10 +111,7 @@ export function SettingsLoading() {
 export function SeatsLoading() {
   return (
     <div className="space-y-8" role="status" aria-label="Loading seats">
-      <div>
-        <Skeleton className="h-8 w-52" />
-        <Skeleton className="mt-2 h-5 w-96 max-w-full" />
-      </div>
+      <SeatsHeaderLoading />
       <Skeleton className="h-44 w-full" />
       <Skeleton className="h-44 w-full" />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -109,6 +119,28 @@ export function SeatsLoading() {
           <Skeleton key={key} className="h-24 w-full" />
         ))}
       </div>
+    </div>
+  );
+}
+
+export function MembersLoading() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading members">
+      <SeatsHeaderLoading />
+      <Skeleton className="h-11 w-48" />
+      <Skeleton className="h-72 w-full" />
+    </div>
+  );
+}
+
+export function MemberLoading() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading member">
+      <Skeleton className="h-11 w-44" />
+      <Skeleton className="h-14 w-72 max-w-full" />
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-44 w-full" />
+      <Skeleton className="h-11 w-32" />
     </div>
   );
 }

@@ -7,13 +7,14 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { claudeStore } from "../db/live-store";
 import { getPrices, getSettings } from "../db/queries";
 import { requestClaudeEmails } from "../inngest/request-emails";
-import { berlinToday, quoteBooking } from "../lib/billing";
+import { quoteBooking } from "../lib/billing";
 import {
   bookingSchema,
   NOT_OPEN,
   QUOTE_CHANGED,
   REJECTED,
 } from "../lib/booking";
+import { currentDay } from "../lib/clock";
 import { bookingBlocker } from "../lib/eligibility";
 import { bookingIsOpen } from "../lib/gocardless-gateway";
 import { formatEuro } from "../lib/money";
@@ -31,7 +32,7 @@ export const bookPlanAction = actionClient
       return { error: "You need an active membership and a direct debit." };
 
     const { tier, term } = parsedInput;
-    const quote = quoteBooking(berlinToday(), settings, prices);
+    const quote = quoteBooking(currentDay(), settings, prices);
     const price = quote?.prices[tier];
     if (
       !quote ||

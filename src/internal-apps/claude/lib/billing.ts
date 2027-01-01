@@ -36,6 +36,16 @@ export function nextBillingDay(day: Day, billingDay: number): Day {
   );
 }
 
+/** The last billing days up to `today`, newest first. */
+export function pastBillingDays(today: Day, billingDay: number, count: number) {
+  const [year, month] = nextBillingDay(today, billingDay)
+    .split("-")
+    .map(Number);
+  return Array.from({ length: count }, (_, index) =>
+    toDay(Date.UTC(year, month - 2 - index, billingDay)),
+  );
+}
+
 /** `end` is the next billing day, so it is not part of the period. */
 export type Period = { start: Day; end: Day };
 
@@ -119,7 +129,7 @@ export function scheduleBooking(today: Day, s: ClaudeSettings): Schedule {
   };
 }
 
-type TierPrices = PriceVersion & {
+export type TierPrices = PriceVersion & {
   standardCents: number;
   premiumCents: number;
 };

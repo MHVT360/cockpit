@@ -104,6 +104,14 @@ async function processGoCardlessEvent(event: GoCardlessEvent) {
     return handlePaymentEvent(event);
   }
 
+  if (event.resource_type === "refunds" && event.links.refund) {
+    const isClaude = await claudeStore().applyRefundReport(
+      event.links.refund,
+      event.action,
+    );
+    return { status: isClaude ? event.action : ("ignored" as const) };
+  }
+
   return { status: "ignored" as const };
 }
 

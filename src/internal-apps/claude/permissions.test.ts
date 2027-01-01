@@ -54,7 +54,8 @@ describe("Claude permissions", () => {
       assert.equal(evaluateAuth(user, "apps.claude.prices.manage"), prices);
       assert.equal(
         visibleApps(user).some((app) => app.id === "claude"),
-        manage,
+        // Members see it too, once the switch in the settings is on.
+        user.status === "member",
       );
     });
 });

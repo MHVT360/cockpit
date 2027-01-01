@@ -1,14 +1,29 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+} from "drizzle-orm";
 import { cache } from "react";
 import db from "@/db";
 import { user } from "@/db/schema/auth";
+import type { Day } from "../lib/billing";
 import { type ClaudeSettings, DEFAULT_SETTINGS } from "../lib/settings";
 import {
   claudeCharge,
+  claudeInvoice,
   claudePlan,
   claudePrice,
+  claudeRefund,
+  claudeSeatReview,
   claudeSeatTask,
   claudeSettings,
 } from "./schema";
@@ -37,7 +52,11 @@ export const getSettings = cache(async (): Promise<ClaudeSettings> => {
       changeCutoffDays: claudeSettings.changeCutoffDays,
       debitLeadDays: claudeSettings.debitLeadDays,
       failedDebitFeeCents: claudeSettings.failedDebitFeeCents,
+      noticeDays: claudeSettings.noticeDays,
+      reviewDays: claudeSettings.reviewDays,
+      keepAfterLeaving: claudeSettings.keepAfterLeaving,
       debitsEnabled: claudeSettings.debitsEnabled,
+      openToMembers: claudeSettings.openToMembers,
     })
     .from(claudeSettings)
     .limit(1);
@@ -53,68 +72,181 @@ export async function getUsersEmails(userIds: string[]): Promise<string[]> {
   return rows.flatMap((row) => (row.email ? [row.email] : []));
 }
 
-/** The member's newest plan with its payments, newest first. */
+const planCharges = (planIds: string[]) =>
+  db
+    .select({
+      id: claudeCharge.id,
+      planId: claudeCharge.planId,
+      kind: claudeCharge.kind,
+      tier: claudeCharge.tier,
+      status: claudeCharge.status,
+      amountCents: claudeCharge.amountCents,
+      feeCents: claudeCharge.feeCents,
+      coversFrom: claudeCharge.coversFrom,
+      coversUntil: claudeCharge.coversUntil,
+      isDifference: claudeCharge.isDifference,
+      provided: claudeCharge.provided,
+      paymentId: claudeCharge.gocardlessPaymentId,
+      createdAt: claudeCharge.createdAt,
+      refundStatus: claudeRefund.status,
+    })
+    .from(claudeCharge)
+    .leftJoin(claudeRefund, eq(claudeRefund.chargeId, claudeCharge.id))
+    .where(inArray(claudeCharge.planId, planIds))
+    .orderBy(desc(claudeCharge.createdAt), desc(claudeCharge.coversFrom));
+
+const planTasks = (planIds: string[]) =>
+  db
+    .select({
+      id: claudeSeatTask.id,
+      planId: claudeSeatTask.planId,
+      chargeId: claudeSeatTask.chargeId,
+      kind: claudeSeatTask.kind,
+      status: claudeSeatTask.status,
+      dueOn: claudeSeatTask.dueOn,
+      doneAt: claudeSeatTask.doneAt,
+    })
+    .from(claudeSeatTask)
+    .where(inArray(claudeSeatTask.planId, planIds))
+    .orderBy(asc(claudeSeatTask.dueOn), asc(claudeSeatTask.createdAt));
+
+/** Adds payments, newest first, and seat changes to plans. */
+async function withDetails<T extends typeof claudePlan.$inferSelect>(
+  plans: T[],
+) {
+  if (plans.length === 0) return [];
+  const ids = plans.map((plan) => plan.id);
+  const [charges, tasks] = await Promise.all([
+    planCharges(ids),
+    planTasks(ids),
+  ]);
+  return plans.map((plan) => ({
+    ...plan,
+    charges: charges
+      .filter((charge) => charge.planId === plan.id)
+      .map((charge) => ({
+        ...charge,
+        hasRefund: charge.refundStatus !== null,
+      })),
+    tasks: tasks.filter((task) => task.planId === plan.id),
+  }));
+}
+
+/** The member's newest plan. */
 export const getMyPlan = cache(async (userId: string) => {
-  const [plan] = await db
+  const plans = await db
     .select()
     .from(claudePlan)
     .where(eq(claudePlan.userId, userId))
     .orderBy(desc(claudePlan.createdAt))
     .limit(1);
-  if (!plan) return null;
-  const charges = await db
-    .select({
-      id: claudeCharge.id,
-      kind: claudeCharge.kind,
-      status: claudeCharge.status,
-      amountCents: claudeCharge.amountCents,
-      coversFrom: claudeCharge.coversFrom,
-      coversUntil: claudeCharge.coversUntil,
-      createdAt: claudeCharge.createdAt,
-      taskStatus: claudeSeatTask.status,
-    })
-    .from(claudeCharge)
-    .leftJoin(claudeSeatTask, eq(claudeSeatTask.chargeId, claudeCharge.id))
-    .where(eq(claudeCharge.planId, plan.id))
-    .orderBy(desc(claudeCharge.createdAt));
-  return { ...plan, charges };
+  return (await withDetails(plans))[0] ?? null;
 });
 
 export type MyPlan = NonNullable<Awaited<ReturnType<typeof getMyPlan>>>;
 
-/** Everything an admin needs: payments of first bookings and upgrades. */
-export const getSeatOverview = async () => {
-  const [charges, seats] = await Promise.all([
+const memberPlans = () =>
+  db
+    .select({
+      plan: claudePlan,
+      memberName: user.name,
+      memberEmail: user.email,
+    })
+    .from(claudePlan)
+    .innerJoin(user, eq(user.id, claudePlan.userId))
+    .$dynamic();
+
+const flat = (rows: Awaited<ReturnType<typeof memberPlans>>) =>
+  withDetails(
+    rows.map(({ plan, memberName, memberEmail }) => ({
+      ...plan,
+      memberName,
+      memberEmail,
+    })),
+  );
+
+/** All plans that run or still hold a seat in Claude, by member name. */
+export const getCurrentPlans = cache(async () =>
+  flat(
+    await memberPlans()
+      .where(or(ne(claudePlan.status, "ended"), isNotNull(claudePlan.seat)))
+      .orderBy(asc(user.name)),
+  ),
+);
+
+export async function getPlan(planId: string) {
+  const rows = await memberPlans().where(eq(claudePlan.id, planId));
+  return (await flat(rows))[0] ?? null;
+}
+
+export type MemberPlan = Awaited<ReturnType<typeof getCurrentPlans>>[number];
+
+/** Changes marked as done since `since`, newest first. */
+export const getDoneTasks = (since: Date) =>
+  db
+    .select({
+      id: claudeSeatTask.id,
+      planId: claudeSeatTask.planId,
+      kind: claudeSeatTask.kind,
+      doneAt: claudeSeatTask.doneAt,
+      memberName: user.name,
+    })
+    .from(claudeSeatTask)
+    .innerJoin(claudePlan, eq(claudePlan.id, claudeSeatTask.planId))
+    .innerJoin(user, eq(user.id, claudePlan.userId))
+    .where(
+      and(eq(claudeSeatTask.status, "done"), gte(claudeSeatTask.doneAt, since)),
+    )
+    .orderBy(desc(claudeSeatTask.doneAt));
+
+/** Refunds an admin still has to send. */
+export const getOpenRefunds = () =>
+  db
+    .select({
+      id: claudeRefund.id,
+      planId: claudeCharge.planId,
+      status: claudeRefund.status,
+      reason: claudeRefund.reason,
+      amountCents: claudeRefund.amountCents,
+      coversFrom: claudeCharge.coversFrom,
+      coversUntil: claudeCharge.coversUntil,
+      memberName: user.name,
+    })
+    .from(claudeRefund)
+    .innerJoin(claudeCharge, eq(claudeCharge.id, claudeRefund.chargeId))
+    .innerJoin(claudePlan, eq(claudePlan.id, claudeCharge.planId))
+    .innerJoin(user, eq(user.id, claudePlan.userId))
+    .where(ne(claudeRefund.status, "sent"))
+    .orderBy(asc(claudeRefund.createdAt));
+
+export const getSeatReview = async (renewsOn: Day) =>
+  (
+    await db
+      .select()
+      .from(claudeSeatReview)
+      .where(eq(claudeSeatReview.renewsOn, renewsOn))
+  )[0] ?? null;
+
+/**
+ * Claude invoices next to what members paid for the same month. Payments that
+ * came back do not count.
+ */
+export async function getInvoices() {
+  const [invoices, income] = await Promise.all([
+    db.select().from(claudeInvoice).orderBy(desc(claudeInvoice.renewsOn)),
     db
       .select({
-        id: claudeCharge.id,
-        kind: claudeCharge.kind,
-        tier: claudeCharge.tier,
-        status: claudeCharge.status,
-        amountCents: claudeCharge.amountCents,
-        coversFrom: claudeCharge.coversFrom,
         coversUntil: claudeCharge.coversUntil,
-        paymentId: claudeCharge.gocardlessPaymentId,
-        planStatus: claudePlan.status,
-        taskId: claudeSeatTask.id,
-        taskStatus: claudeSeatTask.status,
-        dueOn: claudeSeatTask.dueOn,
-        memberName: user.name,
-        memberEmail: user.email,
+        amountCents: claudeCharge.amountCents,
       })
       .from(claudeCharge)
-      .innerJoin(claudePlan, eq(claudePlan.id, claudeCharge.planId))
-      .innerJoin(user, eq(user.id, claudePlan.userId))
-      .leftJoin(claudeSeatTask, eq(claudeSeatTask.chargeId, claudeCharge.id))
-      .orderBy(asc(claudeCharge.createdAt)),
-    db
-      .select({ tier: claudePlan.tier })
-      .from(claudePlan)
-      .where(eq(claudePlan.status, "active")),
+      .leftJoin(claudeRefund, eq(claudeRefund.chargeId, claudeCharge.id))
+      .where(
+        and(
+          inArray(claudeCharge.status, ["confirmed", "paid_out"]),
+          isNull(claudeRefund.id),
+        ),
+      ),
   ]);
-  return { charges, seats };
-};
-
-export type SeatCharge = Awaited<
-  ReturnType<typeof getSeatOverview>
->["charges"][number];
+  return { invoices, income };
+}

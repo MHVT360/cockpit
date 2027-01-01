@@ -16,11 +16,15 @@ import {
   chargeKinds,
   chargeStatuses,
   emailKinds,
+  endReasons,
   planStatuses,
+  refundReasons,
+  refundStatuses,
   seatTaskKinds,
   seatTaskStatuses,
 } from "../lib/charges";
 import type { CostAssumptions } from "../lib/costs";
+import type { EmailData } from "../lib/email-data";
 import { claudeTerms, claudeTiers } from "../lib/plans";
 
 /**
@@ -63,7 +67,13 @@ export const claudeSettings = pgTable(
     changeCutoffDays: integer("change_cutoff_days").notNull(),
     debitLeadDays: integer("debit_lead_days").notNull(),
     failedDebitFeeCents: integer("failed_debit_fee_cents").notNull(),
+    /** Members are told about the next debit this many days before it covers. */
+    noticeDays: integer("notice_days").notNull().default(17),
+    /** Admins check the seats this many days before Claude renews. */
+    reviewDays: integer("review_days").notNull().default(3),
+    keepAfterLeaving: boolean("keep_after_leaving").notNull().default(false),
     debitsEnabled: boolean("debits_enabled").notNull().default(false),
+    openToMembers: boolean("open_to_members").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .$onUpdate(() => /* @__PURE__ */ new Date())
@@ -79,6 +89,10 @@ export const claudeSettings = pgTable(
     check(
       "claude_settings_days_check",
       sql`${table.debitLeadDays} >= 1 AND ${table.changeCutoffDays} >= ${table.debitLeadDays} AND ${table.changeCutoffDays} <= 27`,
+    ),
+    check(
+      "claude_settings_reminders_check",
+      sql`${table.noticeDays} BETWEEN ${table.changeCutoffDays} AND 28 AND ${table.reviewDays} BETWEEN 1 AND ${table.debitLeadDays}`,
     ),
     check("claude_settings_fee_check", sql`${table.failedDebitFeeCents} >= 0`),
   ],
@@ -103,7 +117,16 @@ export const claudePlan = pgTable(
     tier: text("tier", { enum: claudeTiers }).notNull(),
     term: text("term", { enum: claudeTerms }).notNull(),
     status: text("status", { enum: planStatuses }).notNull().default("pending"),
-    endReason: text("end_reason"),
+    /** What the member has in Claude right now. Only admins change that. */
+    seat: text("seat", { enum: claudeTiers }),
+    /** First day without the plan, once it is clear that it ends. */
+    endsOn: date("ends_on"),
+    endReason: text("end_reason", { enum: endReasons }),
+    /** A planned downgrade: the plan from `changeOn` on. */
+    nextTier: text("next_tier", { enum: claudeTiers }),
+    changeOn: date("change_on"),
+    /** When the member asked for the planned end or downgrade. */
+    changeRequestedAt: timestamp("change_requested_at", { withTimezone: true }),
     activatedAt: timestamp("activated_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -136,6 +159,10 @@ export const claudeCharge = pgTable(
      * without the payment for the plan below it.
      */
     isDifference: boolean("is_difference").notNull().default(false),
+    /** Part of `amountCents`: the fee for a returned debit before this one. */
+    feeCents: integer("fee_cents").notNull().default(0),
+    /** The member could use what this pays for. */
+    provided: boolean("provided").notNull().default(false),
     status: text("status", { enum: chargeStatuses })
       .notNull()
       .default("created"),
@@ -161,20 +188,81 @@ export const claudeCharge = pgTable(
 );
 
 /** A change an admin makes by hand in Claude. */
-export const claudeSeatTask = pgTable("claude_seat_task", {
+export const claudeSeatTask = pgTable(
+  "claude_seat_task",
+  {
+    id: text("id").primaryKey(),
+    planId: text("plan_id")
+      .notNull()
+      .references(() => claudePlan.id, { onDelete: "cascade" }),
+    /** The payment a seat is bought for. Empty when a seat becomes smaller. */
+    chargeId: text("charge_id").references(() => claudeCharge.id, {
+      onDelete: "cascade",
+    }),
+    kind: text("kind", { enum: seatTaskKinds }).notNull(),
+    status: text("status", { enum: seatTaskStatuses })
+      .notNull()
+      .default("open"),
+    /** Not before this day, or START pays for days nobody booked. */
+    dueOn: date("due_on").notNull(),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneBy: text("done_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("claude_seat_task_plan_idx").on(table.planId),
+    uniqueIndex("claude_seat_task_once_per_charge")
+      .on(table.chargeId)
+      .where(sql`${table.status} <> 'cancelled'`),
+    uniqueIndex("claude_seat_task_one_open_reduction")
+      .on(table.planId, table.kind)
+      .where(sql`${table.chargeId} IS NULL AND ${table.status} = 'open'`),
+  ],
+);
+
+/** Money that goes back to a member. Always the whole payment. */
+export const claudeRefund = pgTable("claude_refund", {
   id: text("id").primaryKey(),
   chargeId: text("charge_id")
     .notNull()
     .unique()
     .references(() => claudeCharge.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: seatTaskKinds }).notNull(),
-  status: text("status", { enum: seatTaskStatuses }).notNull().default("open"),
-  /** Not before this day, or START pays for days nobody booked. */
-  dueOn: date("due_on").notNull(),
-  doneAt: timestamp("done_at", { withTimezone: true }),
-  doneBy: text("done_by").references(() => user.id, { onDelete: "set null" }),
+  amountCents: integer("amount_cents").notNull(),
+  reason: text("reason", { enum: refundReasons }).notNull(),
+  status: text("status", { enum: refundStatuses }).notNull().default("due"),
+  /** Counts up when a refund came back, so the next try gets its own key. */
+  attempt: integer("attempt").notNull().default(1),
+  gocardlessRefundId: text("gocardless_refund_id").unique(),
+  sentBy: text("sent_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
+
+/** The seat count an admin set in Claude before a renewal. One per month. */
+export const claudeSeatReview = pgTable("claude_seat_review", {
+  renewsOn: date("renews_on").primaryKey(),
+  standardSeats: integer("standard_seats").notNull(),
+  premiumSeats: integer("premium_seats").notNull(),
+  doneBy: text("done_by").references(() => user.id, { onDelete: "set null" }),
+  doneAt: timestamp("done_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** What Claude really charged START for the month from `renewsOn` on. */
+export const claudeInvoice = pgTable(
+  "claude_invoice",
+  {
+    renewsOn: date("renews_on").primaryKey(),
+    amountCents: integer("amount_cents").notNull(),
+    savedBy: text("saved_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    check("claude_invoice_amount_check", sql`${table.amountCents} > 0`),
+  ],
+);
 
 /**
  * Emails to send, written together with the change they report. So none is lost
@@ -184,16 +272,22 @@ export const claudeEmail = pgTable(
   "claude_email",
   {
     id: text("id").primaryKey(),
-    chargeId: text("charge_id")
-      .notNull()
-      .references(() => claudeCharge.id, { onDelete: "cascade" }),
+    /** What the email is about. Twice the same key means the same email. */
+    key: text("key").notNull().unique(),
+    /** Both empty for emails to the admins about all plans. */
+    planId: text("plan_id").references(() => claudePlan.id, {
+      onDelete: "cascade",
+    }),
+    chargeId: text("charge_id").references(() => claudeCharge.id, {
+      onDelete: "cascade",
+    }),
     kind: text("kind", { enum: emailKinds }).notNull(),
+    data: jsonb("data").$type<EmailData>().notNull().default({}),
     sendOn: date("send_on").notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
-    uniqueIndex("claude_email_once_per_charge").on(table.chargeId, table.kind),
     index("claude_email_unsent_idx")
       .on(table.sendOn)
       .where(sql`${table.sentAt} IS NULL`),

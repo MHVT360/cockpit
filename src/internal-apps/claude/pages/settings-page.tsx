@@ -4,7 +4,7 @@ import { can } from "@/lib/permissions/server";
 import { PageTitle } from "../components/page-title";
 import { SettingsForm } from "../components/settings-form";
 import { getSettings } from "../db/queries";
-import { berlinToday } from "../lib/billing";
+import { currentDay } from "../lib/clock";
 import { paymentMode } from "../lib/gocardless-gateway";
 import { decimalInput } from "../lib/money";
 
@@ -27,14 +27,18 @@ export default async function SettingsPage() {
       />
       <SettingsForm
         canEdit={canEdit}
-        today={berlinToday()}
+        today={currentDay()}
         mode={paymentMode()}
         defaults={{
           billingDay: String(settings.billingDay),
           changeCutoffDays: String(settings.changeCutoffDays),
           debitLeadDays: String(settings.debitLeadDays),
           failedDebitFee: decimalInput(settings.failedDebitFeeCents / 100, 2),
+          noticeDays: String(settings.noticeDays),
+          reviewDays: String(settings.reviewDays),
+          keepAfterLeaving: settings.keepAfterLeaving,
           debitsEnabled: settings.debitsEnabled,
+          openToMembers: settings.openToMembers,
         }}
       />
     </div>

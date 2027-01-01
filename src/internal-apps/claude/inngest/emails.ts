@@ -32,7 +32,11 @@ export const claudeEmails = inngest.createFunction(
     let sent = 0;
     for (const email of due) {
       const message = composeEmail(email, env.NEXT_PUBLIC_COCKPIT_URL);
-      const to = message?.toAdmins ? admins : email.email ? [email.email] : [];
+      const to = message?.toAdmins
+        ? admins
+        : email.member?.email
+          ? [email.member.email]
+          : [];
       if (message && to.length > 0) {
         await step.run(`send-${email.id}`, () =>
           sendEmail({
@@ -42,7 +46,7 @@ export const claudeEmails = inngest.createFunction(
               (process.env.VERCEL_ENV === "preview" ? "[Staging] " : "") +
               message.subject,
             react: message.react,
-            userId: message.toAdmins ? undefined : email.userId,
+            userId: message.toAdmins ? undefined : email.member?.id,
             emailType: `claude_${email.kind}`,
           }),
         );

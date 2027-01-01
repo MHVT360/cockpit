@@ -5,7 +5,8 @@ import { BookingNotice } from "../components/booking-notice";
 import { ConfirmPlan } from "../components/confirm-plan";
 import { PageTitle } from "../components/page-title";
 import { getMyPlan, getPrices, getSettings } from "../db/queries";
-import { berlinToday, quoteBooking } from "../lib/billing";
+import { quoteBooking } from "../lib/billing";
+import { currentDay } from "../lib/clock";
 import { bookingBlocker } from "../lib/eligibility";
 import { bookingIsOpen } from "../lib/gocardless-gateway";
 
@@ -21,7 +22,7 @@ export default async function ConfirmPage() {
     getSettings(),
   ]);
   if (!user) redirect("/auth");
-  const quote = quoteBooking(berlinToday(), settings, prices);
+  const quote = quoteBooking(currentDay(), settings, prices);
   if (!quote) redirect("/claude");
   const plan = await getMyPlan(user.id);
   if (plan && plan.status !== "ended") redirect("/claude");

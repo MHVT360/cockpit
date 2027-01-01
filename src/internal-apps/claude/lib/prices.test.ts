@@ -78,7 +78,11 @@ describe("settings form", () => {
     changeCutoffDays: String(DEFAULT_SETTINGS.changeCutoffDays),
     debitLeadDays: String(DEFAULT_SETTINGS.debitLeadDays),
     failedDebitFee: "0",
+    noticeDays: String(DEFAULT_SETTINGS.noticeDays),
+    reviewDays: String(DEFAULT_SETTINGS.reviewDays),
+    keepAfterLeaving: false,
     debitsEnabled: false,
+    openToMembers: false,
   };
   const ok = (overrides: object) =>
     settingsFormSchema.safeParse({ ...values, ...overrides }).success;
@@ -94,6 +98,11 @@ describe("settings form", () => {
   it("never debits before the cancellation deadline", () => {
     assert.equal(ok({ changeCutoffDays: "12" }), true);
     assert.equal(ok({ changeCutoffDays: "11" }), false);
+  });
+
+  it("tells members before the deadline and admins after the debit", () => {
+    assert.equal(ok({ noticeDays: "13" }), false);
+    assert.equal(ok({ reviewDays: "13" }), false);
   });
 });
 

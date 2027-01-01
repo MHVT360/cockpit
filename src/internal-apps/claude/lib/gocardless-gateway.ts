@@ -42,12 +42,28 @@ const goCardlessGateway: PaymentGateway = {
     const payment = await withTimeout(gocardless.payments.find(paymentId));
     return payment.status ?? null;
   },
+  async refund({ paymentId, amountCents, idempotencyKey }) {
+    const refund = await withTimeout(
+      gocardless.refunds.create(
+        {
+          amount: String(amountCents),
+          total_amount_confirmation: String(amountCents),
+          metadata: { claude_refund: idempotencyKey },
+          links: { payment: paymentId },
+        },
+        idempotencyKey,
+      ),
+    );
+    if (!refund.id) throw new Error("GoCardless did not return a refund id");
+    return { id: refund.id };
+  },
 };
 
 /** Debits nobody. Payments move only through the buttons on the seats page. */
 const simulatedGateway: PaymentGateway = {
   create: async ({ idempotencyKey }) => ({ id: `SIM_${idempotencyKey}` }),
   status: async () => null,
+  refund: async ({ idempotencyKey }) => ({ id: `SIM_${idempotencyKey}` }),
 };
 
 export type PaymentMode = "simulated" | "sandbox" | "live" | "missing_key";

@@ -7,13 +7,14 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { claudeStore } from "../db/live-store";
 import { getMyPlan, getPrices, getSettings } from "../db/queries";
 import { requestClaudeEmails } from "../inngest/request-emails";
-import { berlinToday, quoteUpgrade } from "../lib/billing";
+import { quoteUpgrade } from "../lib/billing";
 import {
   NOT_OPEN,
   QUOTE_CHANGED,
   REJECTED,
   upgradeSchema,
 } from "../lib/booking";
+import { currentDay } from "../lib/clock";
 import { upgradeBlocker } from "../lib/eligibility";
 import { bookingIsOpen } from "../lib/gocardless-gateway";
 import { formatEuro } from "../lib/money";
@@ -30,13 +31,15 @@ export const upgradePlanAction = actionClient
       getMyPlan(user.id),
     ]);
     if (!bookingIsOpen(settings)) return { error: NOT_OPEN };
-    const today = berlinToday();
-    if (!plan || upgradeBlocker(user, plan, today) || !user.gocardlessMandateId)
-      return { error: "This plan cannot be upgraded right now." };
-
-    const quote = quoteUpgrade(today, plan.term, settings, prices);
+    const today = currentDay();
+    const quote = plan && quoteUpgrade(today, plan.term, settings, prices);
     if (
       !quote ||
+      upgradeBlocker(user, plan, today, quote.covers.start) ||
+      !user.gocardlessMandateId
+    )
+      return { error: "This plan cannot be upgraded right now." };
+    if (
       quote.covers.start !== parsedInput.coversFrom ||
       quote.amountCents !== parsedInput.amountCents ||
       quote.monthlyCents !== parsedInput.monthlyCents
@@ -44,12 +47,16 @@ export const upgradePlanAction = actionClient
       return { error: QUOTE_CHANGED };
 
     const store = claudeStore();
-    const chargeId = await store.upgrade(user.id, {
-      amountCents: quote.amountCents,
-      covers: quote.covers,
-      isDifference: quote.isDifference,
-      mandateId: user.gocardlessMandateId,
-    });
+    const chargeId = await store.upgrade(
+      user.id,
+      {
+        amountCents: quote.amountCents,
+        covers: quote.covers,
+        isDifference: quote.isDifference,
+        mandateId: user.gocardlessMandateId,
+      },
+      parsedInput.term === "once",
+    );
     revalidatePath("/claude", "layout");
     if (!chargeId) return {};
 
@@ -59,7 +66,11 @@ export const upgradePlanAction = actionClient
       eventType: "claude.upgrade_booked",
       actor: person,
       subject: person,
-      metadata: { chargeId, amountCents: quote.amountCents },
+      metadata: {
+        chargeId,
+        amountCents: quote.amountCents,
+        term: parsedInput.term,
+      },
       description: `Upgrade to Claude Premium, ${formatEuro(quote.amountCents)}`,
     });
     const result = await store.submit(chargeId);

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getUserAuthority } from "@/db/authority";
 import { getCurrentUser } from "@/db/user";
-import type { UserAuthority } from "@/lib/permissions";
+import { getSettings as getClaudeSettings } from "@/internal-apps/claude/db/queries";
+import { evaluateAuth, type UserAuthority } from "@/lib/permissions";
 import {
   type AppSection,
   getApp,
@@ -39,18 +40,51 @@ export const getCurrentAuthority = cache(
   },
 );
 
+/**
+ * Apps that can be tried out by the people who run them before everyone sees
+ * them. The switch is in the settings of the app, and the registry holds no
+ * database calls, so the check lives here.
+ */
+async function isClosedPreview(
+  id: string,
+  authority: UserAuthority | null,
+): Promise<boolean> {
+  if (id !== "claude" || !authority) return false;
+  if (evaluateAuth(authority, "apps.claude.manage")) return false;
+  return !(await getClaudeSettings()).openToMembers;
+}
+
+async function closedPreviewIds(
+  authority: UserAuthority | null,
+): Promise<string[]> {
+  return (await isClosedPreview("claude", authority)) ? ["claude"] : [];
+}
+
 export async function getVisibleApps(): Promise<AppDefinition[]> {
-  return visibleApps(await getCurrentAuthority());
+  const authority = await getCurrentAuthority();
+  const closed = await closedPreviewIds(authority);
+  return visibleApps(authority).filter((app) => !closed.includes(app.id));
 }
 
 export async function getVisibleAppSections(): Promise<AppSection[]> {
-  return visibleAppSections(await getCurrentAuthority());
+  const authority = await getCurrentAuthority();
+  const closed = await closedPreviewIds(authority);
+  return visibleAppSections(authority)
+    .map((section) => ({
+      ...section,
+      apps: section.apps.filter((app) => !closed.includes(app.id)),
+    }))
+    .filter((section) => section.apps.length > 0);
 }
 
 export async function canAccessApp(id: string): Promise<boolean> {
   const app = getApp(id);
   if (!app) return false;
-  return evaluateAppVisibility(await getCurrentAuthority(), app.visibility);
+  const authority = await getCurrentAuthority();
+  return (
+    evaluateAppVisibility(authority, app.visibility) &&
+    !(await isClosedPreview(id, authority))
+  );
 }
 
 /**

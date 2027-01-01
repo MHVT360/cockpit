@@ -6,11 +6,19 @@ export type NewPayment = {
   idempotencyKey: string;
 };
 
-/** The two GoCardless calls the app needs, so tests can replace them. */
+export type NewRefund = {
+  paymentId: string;
+  /** Always the whole payment. */
+  amountCents: number;
+  idempotencyKey: string;
+};
+
+/** The GoCardless calls the app needs, so tests can replace them. */
 export type PaymentGateway = {
   create(payment: NewPayment): Promise<{ id: string }>;
   /** The status as GoCardless names it. */
   status(paymentId: string): Promise<string | null>;
+  refund(refund: NewRefund): Promise<{ id: string }>;
 };
 
 /**

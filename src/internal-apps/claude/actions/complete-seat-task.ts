@@ -10,7 +10,7 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { can } from "@/lib/permissions/server";
 import { claudeStore } from "../db/live-store";
 import { requestClaudeEmails } from "../inngest/request-emails";
-import { TIER_INFO } from "../lib/plans";
+import { SEAT_TASK_TEXT } from "../lib/seat-tasks";
 
 export const completeSeatTaskAction = actionClient
   .inputSchema(z.object({ taskId: z.string() }))
@@ -36,8 +36,26 @@ export const completeSeatTaskAction = actionClient
       actor: { id: ctx.user.id, name: ctx.user.name },
       subject: member ?? null,
       metadata: { taskId: parsedInput.taskId, ...done },
-      description: `Claude ${TIER_INFO[done.tier].name} set up`,
+      description: `${SEAT_TASK_TEXT[done.kind].name}: done`,
     });
     await requestClaudeEmails();
+    return {};
+  });
+
+export const reopenSeatTaskAction = actionClient
+  .inputSchema(z.object({ taskId: z.string() }))
+  .action(async ({ parsedInput, ctx }): Promise<{ error?: string }> => {
+    if (!(await can("apps.claude.manage")))
+      throw new Error("Not authorized to change Claude seats.");
+    const reopened = await claudeStore().reopenTask(parsedInput.taskId);
+    revalidatePath("/claude", "layout");
+    if (!reopened) return { error: "This change can no longer be taken back." };
+    await writeAuditLog({
+      category: "claude",
+      eventType: "claude.seat_change_reopened",
+      actor: { id: ctx.user.id, name: ctx.user.name },
+      metadata: { taskId: parsedInput.taskId, ...reopened },
+      description: `${SEAT_TASK_TEXT[reopened.kind].name}: open again`,
+    });
     return {};
   });

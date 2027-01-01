@@ -9,11 +9,8 @@ import { newId } from "@/lib/id";
 import { can } from "@/lib/permissions/server";
 import { getPrices, getSettings } from "../db/queries";
 import { claudePrice } from "../db/schema";
-import {
-  berlinToday,
-  formatDayWithYear,
-  priceStartOptions,
-} from "../lib/billing";
+import { formatDayWithYear, priceStartOptions } from "../lib/billing";
+import { currentDay } from "../lib/clock";
 import { formatEuro, parseEuro } from "../lib/money";
 import { parseAssumptions, priceFormSchema } from "../lib/prices";
 
@@ -26,7 +23,7 @@ export const savePricesAction = actionClient
     const [prices, settings] = await Promise.all([getPrices(), getSettings()]);
     // The page may have been open past a deadline.
     const options = priceStartOptions(
-      berlinToday(),
+      currentDay(),
       settings,
       prices.length > 0,
     );
