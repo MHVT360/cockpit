@@ -154,6 +154,44 @@ export function quoteBooking(
   };
 }
 
+export type UpgradeQuote = Schedule & {
+  amountCents: number;
+  /** False when nothing else is paid for that month, so the full price is due. */
+  isDifference: boolean;
+  /** Price of Premium for the period after `covers`. */
+  monthlyCents: number;
+};
+
+/**
+ * Upgrading uses the same dates as a new booking. Close to the billing day,
+ * Premium therefore starts with the next month. A plan that renews already pays
+ * Standard for that month, so only the difference is added.
+ */
+export function quoteUpgrade(
+  today: Day,
+  term: ClaudeTerm,
+  settings: ClaudeSettings,
+  prices: readonly TierPrices[],
+): UpgradeQuote | null {
+  const schedule = scheduleBooking(today, settings);
+  const price = priceOn(prices, schedule.covers.start);
+  const following = priceOn(prices, schedule.period.end);
+  if (!price || !following) return null;
+  const isDifference = !schedule.startsLater || term === "monthly";
+  const amountCents = prorate(
+    price.premiumCents - (isDifference ? price.standardCents : 0),
+    schedule.covers.start,
+    schedule.period,
+  );
+  if (amountCents <= 0) return null;
+  return {
+    ...schedule,
+    amountCents,
+    isDifference,
+    monthlyCents: following.premiumCents,
+  };
+}
+
 /**
  * Days from which a new price may apply: billing days whose cancellation
  * deadline has not passed, so members can still react. The very first price may

@@ -36,9 +36,20 @@ export async function POST(request: Request) {
     return new Response("Invalid request", { status: 400 });
   }
 
+  // One failing event must not hold back the others in the same delivery.
+  let failed = false;
   for (const event of parsed.data.events) {
-    await recordAndProcessGoCardlessEvent(event);
+    try {
+      await recordAndProcessGoCardlessEvent(event);
+    } catch (error) {
+      failed = true;
+      console.error(`[gocardless] event ${event.id} failed`, error);
+    }
   }
 
-  return new Response("OK");
+  // Any other answer than 2xx makes GoCardless deliver the events again.
+  // Those that worked are then skipped as duplicates.
+  return failed
+    ? new Response("Some events failed", { status: 500 })
+    : new Response("OK");
 }

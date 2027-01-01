@@ -33,6 +33,10 @@ const devLoginEnabled =
     .catch(false)
     .parse(process.env.ENABLE_DEV_LOGIN);
 
+// Local-only stand-in for GoCardless, blocked in production like the dev login:
+// it confirms payments that never happened.
+const simulatedPaymentsBlocked = devLoginBlocked;
+
 const googleLoginString = devLoginEnabled
   ? z.string().min(1).optional()
   : z.string().min(1);
@@ -75,6 +79,11 @@ export const env = createEnv({
       .optional()
       .default("live"),
     GOCARDLESS_WEBHOOK_SECRET: z.string().min(1).optional(),
+    SIMULATE_CLAUDE_PAYMENTS: z
+      .stringbool()
+      .optional()
+      .default(false)
+      .transform((enabled) => enabled && !simulatedPaymentsBlocked),
     GOOGLE_DRIVE_LEGAL_DOCUMENTS_FOLDER_ID: workspaceString,
     BETTERSTACK_HEARTBEAT_URL_PAYMENT_PROPOSALS: z.url().optional(),
     BETTERSTACK_HEARTBEAT_URL_GROUP_RECONCILIATION: z.url().optional(),
@@ -137,6 +146,7 @@ export const env = createEnv({
     GOCARDLESS_API_KEY: process.env.GOCARDLESS_API_KEY,
     GOCARDLESS_ENVIRONMENT: process.env.GOCARDLESS_ENVIRONMENT,
     GOCARDLESS_WEBHOOK_SECRET: process.env.GOCARDLESS_WEBHOOK_SECRET,
+    SIMULATE_CLAUDE_PAYMENTS: process.env.SIMULATE_CLAUDE_PAYMENTS,
     GOOGLE_DRIVE_LEGAL_DOCUMENTS_FOLDER_ID:
       process.env.GOOGLE_DRIVE_LEGAL_DOCUMENTS_FOLDER_ID,
     BETTERSTACK_HEARTBEAT_URL_PAYMENT_PROPOSALS:

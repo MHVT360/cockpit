@@ -9,6 +9,7 @@ export const events = {
     schema: staticSchema<{ submissionId: string }>(),
   }),
   jobboardSubmissionEmailsDue: eventType("jobboard/submission-emails.due"),
+  claudeEmailsDue: eventType("claude/emails.due"),
   profileReinvited: eventType("cockpit/profile.reinvited", {
     schema: staticSchema<{ userId: string; invitationId: string }>(),
   }),

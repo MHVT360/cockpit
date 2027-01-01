@@ -1,19 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCurrentUser } from "@/db/user";
 import { createMetadata } from "@/lib/metadata";
 import { BookingNotice } from "../components/booking-notice";
+import { MyPlanView } from "../components/my-plan";
 import { PageTitle } from "../components/page-title";
-import { getPrices, getSettings } from "../db/queries";
+import { getMyPlan, getPrices, getSettings } from "../db/queries";
 import {
   berlinToday,
   formatPeriod,
   ordinal,
   quoteBooking,
+  quoteUpgrade,
 } from "../lib/billing";
-import { bookingBlocker } from "../lib/eligibility";
+import { bookingBlocker, upgradeBlocker } from "../lib/eligibility";
+import { bookingIsOpen } from "../lib/gocardless-gateway";
 import { formatEuro } from "../lib/money";
 import { claudeTiers, TIER_INFO } from "../lib/plans";
 
@@ -29,7 +33,22 @@ export default async function PlansPage() {
     getSettings(),
   ]);
   if (!user) redirect("/auth");
-  const quote = quoteBooking(berlinToday(), settings, prices);
+  const plan = await getMyPlan(user.id);
+  const today = berlinToday();
+  if (plan && plan.status !== "ended")
+    return (
+      <MyPlanView
+        plan={plan}
+        today={today}
+        accountEmail={user.email}
+        upgrade={
+          bookingIsOpen(settings) && upgradeBlocker(user, plan, today) === null
+            ? quoteUpgrade(today, plan.term, settings, prices)
+            : null
+        }
+      />
+    );
+  const quote = quoteBooking(today, settings, prices);
   const blocker = bookingBlocker(user);
   const steps = [
     {
@@ -52,6 +71,15 @@ export default async function PlansPage() {
         title="Get Claude through START"
         description="As a member or Supporting Alumni you can book Claude at START Berlin’s nonprofit price. START makes no profit on it."
       />
+      {plan?.endReason === "payment_failed" ? (
+        <Alert>
+          <AlertTitle>Your last payment did not go through</AlertTitle>
+          <AlertDescription>
+            Your bank did not pay it, so the plan did not start. You can book
+            again. Please check first that your account has enough money.
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {blocker ? <BookingNotice blocker={blocker} /> : null}
       <section aria-label="Plans" className="grid gap-4 md:grid-cols-2">
         {claudeTiers.map((tier) => {

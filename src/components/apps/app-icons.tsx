@@ -10,6 +10,7 @@ import {
   Settings,
   Sparkles,
   Tag,
+  UserRoundCheck,
   UsersRound,
 } from "lucide-react";
 import BubblesIcon from "@/assets/bubbles-icon.svg";
@@ -55,6 +56,7 @@ export const APP_NAV_ICONS = {
   link: Link2,
   newspaper: Newspaper,
   plan: Sparkles,
+  seats: UserRoundCheck,
   settings: Settings,
   tag: Tag,
   users: UsersRound,

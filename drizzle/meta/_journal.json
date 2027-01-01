@@ -484,6 +484,13 @@
       "when": 1798744153927,
       "tag": "0068_mysterious_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798826655282,
+      "tag": "0069_overjoyed_spot",
+      "breakpoints": true
     }
   ]
 }

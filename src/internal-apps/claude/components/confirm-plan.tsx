@@ -1,13 +1,18 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useHookFormAction } from "@next-safe-action/adapter-react-hook-form/hooks";
+import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { handleError } from "@/lib/utils";
+import { bookPlanAction } from "../actions/book-plan";
 import {
   daysBetween,
   formatDay,
@@ -17,14 +22,17 @@ import {
   type Quote,
   termEndText,
 } from "../lib/billing";
+import { bookingSchema } from "../lib/booking";
 import { formatEuro } from "../lib/money";
 import { claudeTerms, claudeTiers, TIER_INFO } from "../lib/plans";
 
 export function ConfirmPlan({
   quote,
   failedDebitFeeCents,
+  bookingOpen,
 }: {
   quote: Quote;
+  bookingOpen: boolean;
   failedDebitFeeCents: number;
 }) {
   const [tier, setTier] = useQueryState(
@@ -35,11 +43,39 @@ export function ConfirmPlan({
     "term",
     parseAsStringLiteral(claudeTerms).withDefault("monthly"),
   );
-  const [agreed, setAgreed] = useState(false);
-
   const { covers, period } = quote;
   const { firstCents, monthlyCents } = quote.prices[tier];
   const monthly = term === "monthly";
+  const router = useRouter();
+  const { form, handleSubmitWithAction, action } = useHookFormAction(
+    bookPlanAction,
+    zodResolver(bookingSchema),
+    {
+      actionProps: {
+        onSuccess: ({ data }) => {
+          if (data?.error) {
+            toast.error(data.error);
+            router.refresh();
+          } else router.push("/claude");
+        },
+        onError: handleError,
+      },
+      formProps: {
+        defaultValues: { agreed: false },
+        // Consent covers exact amounts, so any change to them asks again.
+        values: {
+          tier,
+          term,
+          coversFrom: covers.start,
+          firstCents,
+          monthlyCents,
+          agreed: false,
+        },
+      },
+    },
+  );
+  const agreed = form.watch("agreed");
+  const busy = action.isPending || action.hasNavigated;
   const lastDay = formatDay(lastDayOf(covers));
   const nextStart = formatDay(period.end);
   const followingStart = formatDay(
@@ -66,14 +102,8 @@ export function ConfirmPlan({
       : []),
   ];
 
-  // Consent covers exact amounts, so any change to them asks again.
-  const change = (update: () => void) => {
-    setAgreed(false);
-    update();
-  };
-
   return (
-    <div className="space-y-6">
+    <form onSubmit={handleSubmitWithAction} className="space-y-6" noValidate>
       <ToggleGroup
         type="single"
         variant="outline"
@@ -81,7 +111,7 @@ export function ConfirmPlan({
         value={tier}
         onValueChange={(value) => {
           const next = claudeTiers.find((option) => option === value);
-          if (next) change(() => setTier(next));
+          if (next) setTier(next);
         }}
         className="w-full"
       >
@@ -102,7 +132,7 @@ export function ConfirmPlan({
           value={term}
           onValueChange={(value) => {
             const next = claudeTerms.find((option) => option === value);
-            if (next) change(() => setTerm(next));
+            if (next) setTerm(next);
           }}
           className="flex flex-wrap gap-x-7 gap-y-1"
         >
@@ -168,7 +198,9 @@ export function ConfirmPlan({
       <Label className="cursor-pointer items-start gap-3 border p-4 font-normal leading-normal">
         <Checkbox
           checked={agreed}
-          onCheckedChange={(checked) => setAgreed(checked === true)}
+          onCheckedChange={(checked) =>
+            form.setValue("agreed", checked === true)
+          }
           className="mt-0.5"
         />
         <span>
@@ -179,16 +211,23 @@ export function ConfirmPlan({
       </Label>
 
       <div className="space-y-2.5">
-        {/* Nothing is debited yet: the payment step is not part of this version. */}
-        <Button type="button" disabled className="h-11 w-full">
-          Book {TIER_INFO[tier].name} and pay {formatEuro(firstCents)}
+        <Button
+          type="submit"
+          disabled={!bookingOpen || !agreed || busy}
+          className="h-11 w-full"
+        >
+          {busy
+            ? "Booking..."
+            : `Book ${TIER_INFO[tier].name} and pay ${formatEuro(firstCents)}`}
         </Button>
         <p className="text-sm text-muted-foreground" role="status">
-          {agreed
+          {!bookingOpen
             ? "Booking is not open yet. Nothing will be debited."
-            : "Tick the box above to continue."}
+            : agreed
+              ? "You pay by direct debit. You get an email with the details."
+              : "Tick the box above to continue."}
         </p>
       </div>
-    </div>
+    </form>
   );
 }

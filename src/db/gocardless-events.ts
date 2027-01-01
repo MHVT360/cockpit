@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import db from "@/db";
 import { advancePaymentStatus } from "@/db/membership-payments";
 import MembershipPaymentUpcomingEmail from "@/emails/membership/payment/membership-payment-upcoming";
+import { claudeStore } from "@/internal-apps/claude/db/live-store";
+import { requestClaudeEmails } from "@/internal-apps/claude/inngest/request-emails";
 import { sendEmail } from "@/lib/email";
 import { reconcileMembershipPaymentByBillingRequestId } from "@/lib/gocardless/membership-reconciliation";
 import type { GoCardlessEvent } from "@/lib/gocardless/webhook";
@@ -29,6 +31,19 @@ export async function recordAndProcessGoCardlessEvent(event: GoCardlessEvent) {
     return { status: "duplicate" as const };
   }
 
+  try {
+    return await processGoCardlessEvent(event);
+  } catch (error) {
+    // Forget the event, so GoCardless can deliver it again. Otherwise the retry
+    // counts as a duplicate and the report is lost.
+    await db
+      .delete(gocardlessProcessedEvents)
+      .where(eq(gocardlessProcessedEvents.eventId, event.id));
+    throw error;
+  }
+}
+
+async function processGoCardlessEvent(event: GoCardlessEvent) {
   const hints = getGoCardlessEventUserHints(event);
 
   if (isMembershipMandateReadyEvent(event) && hints.billingRequestId) {
@@ -104,7 +119,13 @@ async function handlePaymentEvent(event: GoCardlessEvent & { action: string }) {
   });
 
   if (!row) {
-    return { status: "ignored" as const };
+    const isClaude = await claudeStore().applyPaymentReport(
+      gcPaymentId,
+      event.action,
+    );
+    if (!isClaude) return { status: "ignored" as const };
+    await requestClaudeEmails();
+    return { status: event.action };
   }
 
   type FromTo = {

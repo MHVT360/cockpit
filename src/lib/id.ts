@@ -26,6 +26,10 @@ export const prefixes = {
   newsletterAsset: "nla",
   newsletterContact: "nlc",
   claudePrice: "clp",
+  claudePlan: "cln",
+  claudeCharge: "clc",
+  claudeSeatTask: "clt",
+  claudeEmail: "cle",
   referralLink: "rfl",
   referralSubmission: "rfs",
 } as const;

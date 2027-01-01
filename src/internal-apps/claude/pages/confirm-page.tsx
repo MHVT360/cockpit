@@ -4,9 +4,10 @@ import { createMetadata } from "@/lib/metadata";
 import { BookingNotice } from "../components/booking-notice";
 import { ConfirmPlan } from "../components/confirm-plan";
 import { PageTitle } from "../components/page-title";
-import { getPrices, getSettings } from "../db/queries";
+import { getMyPlan, getPrices, getSettings } from "../db/queries";
 import { berlinToday, quoteBooking } from "../lib/billing";
 import { bookingBlocker } from "../lib/eligibility";
+import { bookingIsOpen } from "../lib/gocardless-gateway";
 
 export const metadata = createMetadata({
   title: "Confirm your Claude plan",
@@ -22,6 +23,8 @@ export default async function ConfirmPage() {
   if (!user) redirect("/auth");
   const quote = quoteBooking(berlinToday(), settings, prices);
   if (!quote) redirect("/claude");
+  const plan = await getMyPlan(user.id);
+  if (plan && plan.status !== "ended") redirect("/claude");
   const blocker = bookingBlocker(user);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -31,6 +34,7 @@ export default async function ConfirmPage() {
       ) : (
         <ConfirmPlan
           quote={quote}
+          bookingOpen={bookingIsOpen(settings)}
           failedDebitFeeCents={settings.failedDebitFeeCents}
         />
       )}

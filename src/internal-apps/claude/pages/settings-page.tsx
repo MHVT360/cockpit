@@ -5,6 +5,7 @@ import { PageTitle } from "../components/page-title";
 import { SettingsForm } from "../components/settings-form";
 import { getSettings } from "../db/queries";
 import { berlinToday } from "../lib/billing";
+import { paymentMode } from "../lib/gocardless-gateway";
 import { decimalInput } from "../lib/money";
 
 export const metadata = createMetadata({
@@ -27,11 +28,13 @@ export default async function SettingsPage() {
       <SettingsForm
         canEdit={canEdit}
         today={berlinToday()}
+        mode={paymentMode()}
         defaults={{
           billingDay: String(settings.billingDay),
           changeCutoffDays: String(settings.changeCutoffDays),
           debitLeadDays: String(settings.debitLeadDays),
           failedDebitFee: decimalInput(settings.failedDebitFeeCents / 100, 2),
+          debitsEnabled: settings.debitsEnabled,
         }}
       />
     </div>

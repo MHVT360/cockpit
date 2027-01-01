@@ -10,6 +10,7 @@ import {
   priceStartOptions,
   prorate,
   quoteBooking,
+  quoteUpgrade,
   scheduleBooking,
 } from "./billing";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -181,6 +182,45 @@ describe("ordinal", () => {
     assert.deepEqual(
       [1, 2, 3, 4, 11, 12, 13, 20, 21, 22, 23, 28].map(ordinal),
       "1st 2nd 3rd 4th 11th 12th 13th 20th 21st 22nd 23rd 28th".split(" "),
+    );
+  });
+});
+
+describe("quoteUpgrade", () => {
+  const prices = [
+    { effectiveFrom: "2027-01-01", standardCents: 1100, premiumCents: 5400 },
+  ];
+  const quote = (today: string, term: "monthly" | "once") =>
+    quoteUpgrade(today, term, DEFAULT_SETTINGS, prices);
+
+  it("charges the difference for the days left", () => {
+    // 19 of 28 days are left from 10 February.
+    const upgrade = quote("2027-02-10", "monthly");
+    assert.equal(upgrade?.amountCents, 2918);
+    assert.equal(upgrade?.monthlyCents, 5400);
+    assert.equal(upgrade?.startsLater, false);
+  });
+
+  it("charges only the full difference close to the billing day", () => {
+    const upgrade = quote("2027-02-20", "monthly");
+    assert.equal(upgrade?.amountCents, 4300);
+    assert.equal(upgrade?.isDifference, true);
+    assert.deepEqual(upgrade?.covers, {
+      start: "2027-03-01",
+      end: "2027-04-01",
+    });
+  });
+
+  it("charges the full price if Standard is not paid for that month", () => {
+    const upgrade = quote("2027-02-20", "once");
+    assert.equal(upgrade?.amountCents, 5400);
+    assert.equal(upgrade?.isDifference, false);
+  });
+
+  it("offers nothing without a price", () => {
+    assert.equal(
+      quoteUpgrade("2027-02-10", "monthly", DEFAULT_SETTINGS, []),
+      null,
     );
   });
 });

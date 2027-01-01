@@ -14,6 +14,7 @@ export const claudeApp = {
   nav: {
     items: [
       { label: "Claude plan", href: "/claude", icon: "plan" },
+      { label: "Claude seats", href: "/claude/seats", icon: "seats" },
       { label: "Prices", href: "/claude/prices", icon: "tag" },
       { label: "Settings", href: "/claude/settings", icon: "settings" },
     ],

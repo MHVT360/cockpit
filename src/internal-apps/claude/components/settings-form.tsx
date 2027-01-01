@@ -6,7 +6,15 @@ import { useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/components/ui/form";
+import { Switch } from "@/components/ui/switch";
 import { handleError } from "@/lib/utils";
 import { saveSettingsAction } from "../actions/save-settings";
 import {
@@ -15,6 +23,7 @@ import {
   formatDayWithYear,
   priceStartOptions,
 } from "../lib/billing";
+import type { PaymentMode } from "../lib/gocardless-gateway";
 import {
   type SettingsFormValues,
   settingsFormSchema,
@@ -22,13 +31,22 @@ import {
 } from "../lib/settings";
 import { UnitField } from "./unit-field";
 
+const MODE_TEXT: Record<PaymentMode, string> = {
+  simulated: "Test on this computer: payments are only simulated.",
+  sandbox: "GoCardless test environment: no real money moves.",
+  live: "Real money: GoCardless debits members’ bank accounts.",
+  missing_key: "GoCardless is not connected, so nobody can book yet.",
+};
+
 export function SettingsForm({
   canEdit,
   today,
+  mode,
   defaults,
 }: {
   canEdit: boolean;
   today: Day;
+  mode: PaymentMode;
   defaults: SettingsFormValues;
 }) {
   const { form, handleSubmitWithAction, action } = useHookFormAction(
@@ -89,6 +107,30 @@ export function SettingsForm({
             disabled={!canEdit}
           />
         </div>
+        <FormField
+          control={form.control}
+          name="debitsEnabled"
+          render={({ field }) => (
+            <FormItem className="flex items-center justify-between gap-4 border p-4">
+              <div className="space-y-1">
+                <FormLabel>Bookings and debits</FormLabel>
+                <FormDescription>
+                  {field.value
+                    ? "On: members can book and are debited."
+                    : "Off: nobody can book and nobody is debited."}{" "}
+                  {MODE_TEXT[mode]}
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  disabled={!canEdit}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
         {example && billing ? (
           <Card>
             <CardContent>

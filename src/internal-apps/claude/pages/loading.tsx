@@ -88,8 +88,27 @@ export function SettingsLoading() {
           <Skeleton key={key} className="h-24 w-full" />
         ))}
       </div>
+      <Skeleton className="h-20 w-full" />
       <Skeleton className="h-28 w-full" />
       <Skeleton className="h-11 w-32" />
+    </div>
+  );
+}
+
+export function SeatsLoading() {
+  return (
+    <div className="space-y-8" role="status" aria-label="Loading seats">
+      <div>
+        <Skeleton className="h-8 w-52" />
+        <Skeleton className="mt-2 h-5 w-96 max-w-full" />
+      </div>
+      <Skeleton className="h-44 w-full" />
+      <Skeleton className="h-44 w-full" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {keys(2).map((key) => (
+          <Skeleton key={key} className="h-24 w-full" />
+        ))}
+      </div>
     </div>
   );
 }

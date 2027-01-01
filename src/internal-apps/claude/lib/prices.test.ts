@@ -78,6 +78,7 @@ describe("settings form", () => {
     changeCutoffDays: String(DEFAULT_SETTINGS.changeCutoffDays),
     debitLeadDays: String(DEFAULT_SETTINGS.debitLeadDays),
     failedDebitFee: "0",
+    debitsEnabled: false,
   };
   const ok = (overrides: object) =>
     settingsFormSchema.safeParse({ ...values, ...overrides }).success;

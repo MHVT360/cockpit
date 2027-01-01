@@ -1,3 +1,5 @@
+import { claudeEmails } from "@/internal-apps/claude/inngest/emails";
+import { syncClaudePayments } from "@/internal-apps/claude/inngest/sync-payments";
 import { jobboardMaintenance } from "@/internal-apps/jobboard/inngest/maintenance";
 import { jobboardSubmissionEmails } from "@/internal-apps/jobboard/inngest/submission-emails";
 import { syncNewsletterAudienceCron } from "@/internal-apps/newsletter/inngest/sync-audience";
@@ -33,6 +35,8 @@ import { syncSystemGroupsCron } from "./sync-system-groups-cron";
 import { syncUserSystemGroupsWorkflow } from "./sync-user-system-groups";
 
 export const inngestFunctions = [
+  claudeEmails,
+  syncClaudePayments,
   jobboardMaintenance,
   jobboardSubmissionEmails,
   ...(process.env.VERCEL_ENV === "production"

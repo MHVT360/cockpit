@@ -9,6 +9,8 @@ export type ClaudeSettings = {
   /** Day the next month is debited, counted back from the billing day. */
   debitLeadDays: number;
   failedDebitFeeCents: number;
+  /** Nobody is debited and nobody can book while this is false. */
+  debitsEnabled: boolean;
 };
 
 export const DEFAULT_SETTINGS: ClaudeSettings = {
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: ClaudeSettings = {
   changeCutoffDays: 14,
   debitLeadDays: 12,
   failedDebitFeeCents: 0,
+  debitsEnabled: false,
 };
 
 const wholeNumber = (min: number, max: number) =>
@@ -35,6 +38,7 @@ export const settingsFormSchema = z
     failedDebitFee: z.string().refine((value) => parseEuro(value) !== null, {
       message: "Enter an amount, like 5,00.",
     }),
+    debitsEnabled: z.boolean(),
   })
   .refine(
     (value) => Number(value.changeCutoffDays) >= Number(value.debitLeadDays),
@@ -53,5 +57,6 @@ export function settingsFromForm(values: SettingsFormValues): ClaudeSettings {
     changeCutoffDays: Number(values.changeCutoffDays),
     debitLeadDays: Number(values.debitLeadDays),
     failedDebitFeeCents: parseEuro(values.failedDebitFee) ?? 0,
+    debitsEnabled: values.debitsEnabled,
   };
 }
